@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SMASH 61</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+body{margin:0;padding:8px;background:#121222;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;}
+h1{font-size:20px;margin:6px 0;color:#ff2a6d;}
+.scr{display:none;width:100%;max-width:600px;flex-direction:column;align-items:center;}
+.scr.on{display:flex;}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px;}
+.btn{padding:14px;font-size:15px;font-weight:bold;border-radius:10px;border:none;background:#ff2a6d;color:#fff;cursor:pointer;}
+.btn:disabled{background:#333;color:#777;}
+.sub{background:#05d9e8;color:#000;}
+.sm{padding:6px 12px;font-size:13px;}
+.bar{display:flex;align-items:center;gap:10px;background:#1e1e36;padding:8px 16px;border-radius:20px;border:1px solid #05d9e8;margin-bottom:8px;}
+.list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;max-height:280px;overflow-y:auto;margin:8px 0;}
+.card{background:#1e1e36;border:2px solid #444;border-radius:8px;padding:8px;text-align:center;font-size:12px;}
+.card.sel{border-color:#05d9e8;background:#263859;}
+.card.lock{opacity:0.4;}
+canvas{background:#0f3460;border:2px solid #ff2a6d;border-radius:8px;width:100%;height:auto;}
+.hud{display:flex;justify-content:space-between;width:100%;font-weight:bold;margin:4px 0;}
+.pad{display:flex;justify-content:space-between;width:100%;margin-top:10px;}
+.grp{display:flex;gap:8px;}
+.pbtn{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,0.2);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:bold;}
+</style>
+</head>
+<body>
+<h1>SMASH ARENA 61</h1>
+<div class="bar">
+  <span id="ico" style="font-size:24px;">🔥</span>
+  <div style="font-size:12px;">進行: <span id="prg">0</span>/5 ｜ キャラ: <span id="cnt">2</span>/61</div>
+  <button class="btn sm" style="background:#444;" onclick="rst()">初期化</button>
+</div>
+
+<div id="m-menu" class="scr on">
+  <div class="grid">
+    <button class="btn" onclick="goStory()">📖 ストーリー</button>
+    <button class="btn" id="b-free" onclick="goChar('free')">⚔️ フリー対戦<br><small>(1話で解放)</small></button>
+    <button class="btn sub" id="b-icon" onclick="goIcon()">🎨 アイコン<br><small>(2話で解放)</small></button>
+    <button class="btn sub" id="b-stg" onclick="goEdit()">🛠️ ステージ作成<br><small>(3話で解放)</small></button>
+    <button class="btn" id="b-2p" style="grid-column:span 2;" onclick="goChar('2p')">🤝 フレンド対戦 (同画面2P)<br><small>(4話で解放)</small></button>
+  </div>
+</div>
+
+<div id="m-story" class="scr">
+  <h3>ストーリー（クリアで機能解放）</h3>
+  <div id="s-list" style="width:100%;display:flex;flex-direction:column;gap:8px;"></div>
+  <button class="btn sm" style="margin-top:10px;" onclick="show('m-menu')">戻る</button>
+</div>
+
+<div id="m-char" class="scr">
+  <h3>ファイター選択（全61体）</h3>
+  <div style="margin-bottom:6px;font-size:13px;">ステージ: <select id="st-sel"><option value="def">戦場</option><option value="cus">自作ステージ</option></select></div>
+  <div class="list" id="c-list"></div>
+  <div style="display:flex;gap:10px;">
+    <button class="btn sm" style="background:#555;" onclick="show('m-menu')">戻る</button>
+    <button class="btn sm" onclick="play()">バトル開始！</button>
+  </div>
+</div>
+
+<div id="m-icon" class="scr">
+  <h3>アイコン変更</h3>
+  <div class="list" id="i-list"></div>
+  <button class="btn sm" onclick="show('m-menu')">戻る</button>
+</div>
+
+<div id="m-edit" class="scr">
+  <h3>タップで足場を追加</h3>
+  <canvas id="ed" width="600" height="360"></canvas>
+  <div style="display:flex;gap:10px;margin-top:8px;">
+    <button class="btn sm" style="background:#555;" onclick="clrEd()">全消し</button>
+    <button class="btn sm sub" onclick="savEd()">保存して戻る</button>
+  </div>
+</div>
+
+<div id="m-game" class="scr">
+  <div class="hud">
+    <div style="color:#05d9e8;"><span id="n1">1P</span>: <span id="d1">0</span>% (<span id="k1">0</span>/2)</div>
+    <div id="btl" style="color:#f9c74f;">BATTLE</div>
+    <div style="color:#ff2a6d;"><span id="n2">CPU</span>: <span id="d2">0</span>% (<span id="k2">0</span>/2)</div>
+  </div>
+  <canvas id="cv" width="600" height="360"></canvas>
+  <div class="pad">
+    <div class="grp"><div class="pbtn" id="p-l">◀</div><div class="pbtn" id="p-r">▶</div></div>
+    <div class="grp"><div class="pbtn" id="p-j">跳ぶ</div><div class="pbtn" id="p-a" style="border-color:#ff2a6d;">攻撃</div><div class="pbtn" id="p-s" style="border-color:#f9c74f;">必殺</div></div>
+  </div>
+  <button class="btn sm" style="margin-top:8px;background:#444;" onclick="end(false)">戻る</button>
+</div>
+
+<script>
+const C=new Array(),COL=new Array("#05d9e8","#ff2a6d","#f9c74f","#9b5de5","#00f5d4","#ff7b00");
+for(let i=0;i<61;i++)C.push({id:i,name:"No."+(i+1),col:COL.at(i%6),spd:4+(i%4)*0.6,jmp:-10.5-(i%3)*0.7,pw:11+(i%5)*2,sp:i%2===0?"shot":"dash",un:i<2?0:(i<15?1:(i<30?2:(i<45?3:(i<60?4:5))))});
+const IC=new Array({e:"🔥",u:0},{e:"⚡",u:1},{e:"👑",u:2},{e:"🐉",u:3},{e:"🌟",u:4},{e:"🏆",u:5});
+const ST=new Array({s:1,t:"第1話:始まりの場",e:1,lv:0.04,r:"フリー対戦＆No.3〜15"},{s:2,t:"第2話:巨人戦",e:5,lv:0.06,r:"アイコン＆No.16〜30"},{s:3,t:"第3話:影の刺客",e:18,lv:0.09,r:"ステージ作成＆No.31〜45"},{s:4,t:"第4話:聖騎士",e:35,lv:0.12,r:"フレンド対戦＆No.46〜60"},{s:5,t:"最終話:王者",e:60,lv:0.16,r:"No.61＆王者アイコン🏆"});
+let sv=JSON.parse(localStorage.getItem('s61'))||{cl:0,ic:"🔥",pl:new Array({x:150,y:280,w:300,h:20})};
+function save(){localStorage.setItem('s61',JSON.stringify(sv));ui();}
+function rst(){localStorage.removeItem('s61');location.reload();}
+let selC=0,mode='free',curS=null;
+function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');}
+function ui(){
+  document.getElementById('ico').innerText=sv.ic;document.getElementById('prg').innerText=sv.cl;
+  document.getElementById('cnt').innerText=C.filter(x=>x.un<=sv.cl).length;
+  document.getElementById('b-free').disabled=sv.cl<1;document.getElementById('b-icon').disabled=sv.cl<2;
+  document.getElementById('b-stg').disabled=sv.cl<3;document.getElementById('b-2p').disabled=sv.cl<4;
+}
+function goStory(){
+  const l=document.getElementById('s-list');l.innerHTML='';
+  ST.forEach(x=>{
+    const ok=x.s<=sv.cl+1,b=document.createElement('button');b.className='btn';b.disabled=!ok;
+    b.innerHTML=(x.s<=sv.cl?'✅ ':'▶ ')+x.t+'<br><small>報酬: '+x.r+'</small>';
+    b.onclick=()=>{mode='story';curS=x;goChar('story');};l.appendChild(b);
+  });show('m-story');
+}
+function goChar(m){
+  mode=m;const g=document.getElementById('c-list');g.innerHTML='';
+  C.forEach(x=>{
+    const ok=x.un<=sv.cl,d=document.createElement('div');d.className='card '+(ok?'':'lock ')+(selC===x.id?'sel':'');
+    d.innerHTML='<div style="width:18px;height:18px;background:'+(ok?x.col:'#555')+';margin:0 auto 4px;"></div><b>'+(ok?x.name:'？？？')+'</b>';
+    if(ok)d.onclick=()=>{selC=x.id;goChar(m);};g.appendChild(d);
+  });show('m-char');
+}
+function goIcon(){
+  const g=document.getElementById('i-list');g.innerHTML='';
+  IC.forEach(x=>{
+    const ok=x.u<=sv.cl,d=document.createElement('div');d.className='card '+(ok?'':'lock ')+(sv.ic===x.e?'sel':'');
+    d.innerHTML='<div style="font-size:26px;">'+(ok?x.e:'🔒')+'</div>';
+    if(ok)d.onclick=()=>{sv.ic=x.e;save();goIcon();};g.appendChild(d);
+  });show('m-icon');
+}
+const ed=document.getElementById('ed'),ex=ed.getContext('2d');
+function goEdit(){show('m-edit');drEd();}
+function drEd(){ex.clearRect(0,0,600,360);ex.fillStyle='#05d9e8';sv.pl.forEach(p=>ex.fillRect(p.x,p.y,p.w,p.h));}
+ed.addEventListener('pointerdown',e=>{const r=ed.getBoundingClientRect();sv.pl.push({x:(e.clientX-r.left)*(600/r.width)-45,y:(e.clientY-r.top)*(360/r.height)-8,w:90,h:14});drEd();});
+function clrEd(){sv.pl=new Array({x:150,y:280,w:300,h:20});drEd();}
+function savEd(){save();alert('保存しました！');show('m-menu');}
+
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+let pls=new Array(),prjs=new Array(),p1,p2,run=false,aiLv=0.07,ks=new Map();
+class F{
+  constructor(x,y,d,cpu){this.sx=x;this.sy=y;this.x=x;this.y=y;this.w=28;this.h=38;this.d=d;this.cpu=cpu;this.vx=0;this.vy=0;this.jl=2;this.fc=1;this.dm=0;this.ko=0;this.atk=false;this.cd=0;this.st=0;}
+  spw(o){this.x=this.sx;this.y=this.sy;this.vx=0;this.vy=0;this.dm=0;this.jl=2;this.st=0;if(o){o.ko++;if(o.ko>=2)end(o===p1);}}
+  at(){if(this.cd>0||this.st>0)return;this.atk=true;this.cd=20;setTimeout(()=>this.atk=false,120);}
+  sp(){if(this.cd>0||this.st>0)return;this.cd=35;if(this.d.sp==='shot')prjs.push({o:this,x:this.fc===1?this.x+28:this.x-12,y:this.y+12,vx:this.fc*8,col:this.d.col,pw:this.d.pw*0.8});else{this.vx=this.fc*14;this.atk=true;setTimeout(()=>this.atk=false,160);}}
+  jm(){if(this.jl>0&&this.st<=0){this.vy=this.d.jmp;this.jl--;}}
+  up(o){
+    if(this.cd>0)this.cd--;
+    if(this.st>0){this.st--;this.vx*=0.95;}
+    else if(this.cpu){
+      const dx=o.x-this.x,dy=o.y-this.y;
+      if(this.x<90||this.x>510){this.vx=this.x<300?this.d.spd:-this.d.spd;this.fc=this.vx>0?1:-1;if(this.y>240&&this.vy>0)this.jm();}
+      else{if(Math.abs(dx)>40){this.vx=dx>0?this.d.spd*0.8:-this.d.spd*0.8;this.fc=dx>0?1:-1;}else this.vx*=0.7;if(dy<-50&&Math.random()<0.04)this.jm();if(Math.abs(dx)<55&&Math.abs(dy)<35&&Math.random()<aiLv)this.at();if(Math.abs(dx)>120&&Math.random()<aiLv*0.4)this.sp();}
+    }else{
+      if(ks.get('L')){this.vx=-this.d.spd;this.fc=-1;}else if(ks.get('R')){this.vx=this.d.spd;this.fc=1;}else this.vx*=0.8;
+    }
+    this.vy+=0.55;this.x+=this.vx;this.y+=this.vy;
+    if(this.vy>=0)pls.forEach(p=>{if(this.x+28>p.x&&this.x<p.x+p.w&&this.y+38>=p.y&&this.y+38-this.vy<=p.y+12){this.y=p.y-38;this.vy=0;this.jl=2;}});
+    if(this.atk){const hx=this.fc===1?this.x+28:this.x-34;if(hx<o.x+28&&hx+34>o.x&&this.y<o.y+38&&this.y+35>o.y){hit(o,this.d.pw,this.fc);this.atk=false;}}
+    if(this.y>450||this.x<-100||this.x>700)this.spw(o);
+  }
